@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import SQLAlchemyError
 
-from database import Base, DATABASE_URL, engine, get_session
+from database import Base, WRITE_DATABASE_URL, write_engine, get_write_session, get_read_session
 from models import Test
 from schemas import ItemCreate, ItemResponse
 
@@ -20,17 +20,17 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
-        async with engine.begin() as conn:
+        async with write_engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
         logger.info("Database connected and tables ready")
     except (SQLAlchemyError, OSError) as e:
         raise RuntimeError(
             f"Failed to connect to the database. "
-            f"DATABASE_URL={DATABASE_URL}\n"
+            f"DATABASE_URL={WRITE_DATABASE_URL}\n" # easier debug
             f"Details: {e}"
         ) from e
     yield
-    await engine.dispose()
+    await write_engine.dispose()
 
 
 app = FastAPI(lifespan=lifespan)
@@ -59,7 +59,7 @@ async def health() -> dict:
 @app.post("/items", response_model=ItemResponse, status_code=201)
 async def add_item(
     item: ItemCreate,
-    session: AsyncSession = Depends(get_session),
+    session: AsyncSession = Depends(get_write_session),
 ) -> Test:
     logger.info("Adding item: data=%r", item.data)
     db_item = Test(data=item.data, random_value=random.random())
@@ -71,7 +71,7 @@ async def add_item(
 
 
 @app.get("/items", response_model=list[ItemResponse])
-async def get_items(session: AsyncSession = Depends(get_session)) -> list[Test]:
+async def get_items(session: AsyncSession = Depends(get_read_session)) -> list[Test]:
     logger.info("Fetching all items")
     result = await session.execute(select(Test))
     items = list(result.scalars().all())

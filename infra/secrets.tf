@@ -1,5 +1,5 @@
 resource "aws_secretsmanager_secret" "db_pass" {
-  name = "myapp/db-pass"
+  name                    = "myapp/db-pass"
   recovery_window_in_days = 0 # for practice
 }
 
@@ -15,9 +15,7 @@ resource "aws_iam_policy" "app_secrets_policy" {
     Statement = [
       {
         Effect = "Allow"
-        Action = [
-          "secretsmanager:GetSecretValue"
-        ]
+        Action = ["secretsmanager:GetSecretValue"]
         Resource = [
           aws_secretsmanager_secret.db_pass.arn
         ]

@@ -50,7 +50,7 @@ resource "aws_ecs_task_definition" "app" {
   container_definitions = jsonencode([
     {
       name      = "my-python-api"
-      image     = "${aws_ecr_repository.app.repository_url}:v3"
+      image     = "${aws_ecr_repository.app.repository_url}:${var.docker_image_version}"
       essential = true
 
       portMappings = [
@@ -63,16 +63,20 @@ resource "aws_ecs_task_definition" "app" {
 
       environment = [
         {
-          name      = "DB_HOST"
-          value = aws_db_instance.postgres.address
+          name  = "DB_WRITE_HOST"
+          value = aws_rds_cluster.postgres.endpoint
         },
         {
-          name      = "DB_PORT"
-          value = tostring(aws_db_instance.postgres.port)
+          name  = "DB_READ_HOST"
+          value = aws_rds_cluster.postgres.reader_endpoint
         },
         {
-          name      = "DB_NAME"
-          value =  aws_db_instance.postgres.db_name
+          name  = "DB_NAME"
+          value = aws_rds_cluster.postgres.database_name
+        },
+        {
+          name  = "DB_PORT"
+          value = tostring(aws_rds_cluster.postgres.port)
         },
       ]
 
@@ -88,7 +92,7 @@ resource "aws_ecs_task_definition" "app" {
         {
           name      = "DB_PASSWORD"
           valueFrom = aws_secretsmanager_secret.db_pass.arn
-        }
+        },
       ]
 
       logConfiguration = {
@@ -103,8 +107,8 @@ resource "aws_ecs_task_definition" "app" {
   ])
 }
 
-resource "aws_ecs_service" "app" {
-  name            = "my-python-api-service"
+resource "aws_ecs_service" "app2" {
+  name            = "my-python-api-service2"
   cluster         = aws_ecs_cluster.main.id
   task_definition = aws_ecs_task_definition.app.arn
   desired_count   = 3

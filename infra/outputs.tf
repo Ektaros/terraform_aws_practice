@@ -3,15 +3,19 @@ output "ecr_repository_url" {
 }
 
 output "db_endpoint" {
-  value = aws_db_instance.postgres.address
+  value = aws_rds_cluster.postgres.endpoint
+}
+
+output "db_reader_ndpoint" {
+  value = aws_rds_cluster.postgres.reader_endpoint
 }
 
 output "db_port" {
-  value = aws_db_instance.postgres.port
+  value = aws_rds_cluster.postgres.port
 }
 
-output "db_name" {
-  value = aws_db_instance.postgres.db_name
+output "database_name" {
+  value = aws_rds_cluster.postgres.database_name
 }
 
 output "bastion_public_ip" {

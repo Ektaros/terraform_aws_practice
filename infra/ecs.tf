@@ -29,6 +29,16 @@ resource "aws_iam_role_policy_attachment" "ecs_task_execution_role_policy" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
 }
 
+resource "aws_iam_role_policy_attachment" "ecs_task_ssm_access_policy" {
+  role       = aws_iam_role.ecs_task_execution_role.name
+  policy_arn = aws_iam_policy.app_params_access.arn
+}
+
+resource "aws_iam_role_policy_attachment" "ecs_task_secret_access_policy" {
+  role       = aws_iam_role.ecs_task_execution_role.name
+  policy_arn = aws_iam_policy.app_secrets_policy.arn
+}
+
 resource "aws_ecs_task_definition" "app" {
   family                   = "my-python-api"
   requires_compatibilities = ["FARGATE"]
@@ -53,8 +63,31 @@ resource "aws_ecs_task_definition" "app" {
 
       environment = [
         {
-          name  = "DATABASE_URL"
-          value = "postgresql+asyncpg://${aws_db_instance.postgres.username}:app12345@${aws_db_instance.postgres.address}:${aws_db_instance.postgres.port}/${aws_db_instance.postgres.db_name}" # TODO Secrets Manager
+          name      = "DB_HOST"
+          value = aws_db_instance.postgres.address
+        },
+        {
+          name      = "DB_PORT"
+          value = tostring(aws_db_instance.postgres.port)
+        },
+        {
+          name      = "DB_NAME"
+          value =  aws_db_instance.postgres.db_name
+        },
+      ]
+
+      secrets = [
+        {
+          name      = "APP_ENV"
+          valueFrom = aws_ssm_parameter.app_env.arn
+        },
+        {
+          name      = "DB_USERNAME"
+          valueFrom = aws_ssm_parameter.db_user.arn
+        },
+        {
+          name      = "DB_PASSWORD"
+          valueFrom = aws_secretsmanager_secret.db_pass.arn
         }
       ]
 
@@ -74,7 +107,7 @@ resource "aws_ecs_service" "app" {
   name            = "my-python-api-service"
   cluster         = aws_ecs_cluster.main.id
   task_definition = aws_ecs_task_definition.app.arn
-  desired_count   = 1
+  desired_count   = 3
   launch_type     = "FARGATE"
 
   network_configuration {

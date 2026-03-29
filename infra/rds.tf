@@ -19,9 +19,11 @@ resource "aws_db_instance" "postgres" {
 
   snapshot_identifier = var.db_snapshot_identifier
 
-  db_name  = var.db_snapshot_identifier == null ? "appdb" : null
-  username = var.db_snapshot_identifier == null ? "appuser" : null
-  password = var.db_snapshot_identifier == null ? "app12345" : null # TODO Secrets Manager
+  db_name  = "appdb"
+  username = aws_ssm_parameter.db_user.value 
+  password_wo         =  data.aws_secretsmanager_secret_version.db_pass.secret_string
+  password_wo_version = 1
+
   port     = 5432
 
   db_subnet_group_name   = aws_db_subnet_group.postgres.name
@@ -30,7 +32,7 @@ resource "aws_db_instance" "postgres" {
   publicly_accessible       = false
   deletion_protection       = false
   skip_final_snapshot       = false
-  final_snapshot_identifier = "${aws_db_instance.postgres.identifier}-final"
+  final_snapshot_identifier = "training-postgres-final-2"
 
   tags = {
     Name = "training-postgres"

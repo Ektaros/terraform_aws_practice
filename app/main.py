@@ -1,7 +1,9 @@
 import logging
+import os
 import random
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import Depends, FastAPI
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,6 +34,21 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+async def get_instance_id() -> str:
+    meta_uri = os.getenv("ECS_CONTAINER_METADATA_URI_V4")
+    if not meta_uri:
+        return "local-dev"
+    async with httpx.AsyncClient() as client:
+        data = (await client.get(f"{meta_uri}/task", timeout=1)).json()
+    task_arn = data.get("TaskARN", "")
+    return task_arn.split("/")[-1] if task_arn else "unknown"
+
+
+@app.get("/whoami")
+async def whoami() -> dict:
+    return {"instance": await get_instance_id()}
 
 
 @app.get("/health")
